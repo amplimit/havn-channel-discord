@@ -1,9 +1,9 @@
-//! `havn-channel-discord`: bridges a Discord bot to havn's
+//! `lanting-channel-discord`: bridges a Discord bot to lanting's
 //! `/api/v1/channel` WebSocket.
 //!
-//! - **Discord to havn.** Discord's gateway, over twilight. A private
+//! - **Discord to lanting.** Discord's gateway, over twilight. A private
 //!   message goes on as it is. In a server a message goes on with its
-//!   place (havn issue #285): the channel, as the group let in; the server,
+//!   place (lanting issue #285): the channel, as the group let in; the server,
 //!   which may be let in as a whole; and the thread, the conversation.
 //!   - A message that mentions the bot or replies to it in a channel
 //!     starts a thread, named from it, with the message's id. The thread
@@ -12,7 +12,7 @@
 //!   - Every message in a thread the bot opened is to it.
 //!   - Slash commands, button presses and choices in a menu go on as text
 //!     from the person who used them.
-//! - **havn to Discord.** Replies as text (split under Discord's limit),
+//! - **lanting to Discord.** Replies as text (split under Discord's limit),
 //!   files, buttons and select menus, in the private channel, the
 //!   channel or the thread they are for. No mention pings anyone.
 
@@ -21,7 +21,7 @@
 mod config;
 mod discord;
 mod gateway;
-mod havn_ws;
+mod lanting_ws;
 mod text;
 mod types;
 
@@ -57,7 +57,7 @@ use twilight_model::oauth::ApplicationFlags;
 use crate::config::Config;
 use crate::discord::Discord;
 use crate::gateway::Gateway;
-use crate::havn_ws::{WsClient, WsConfig};
+use crate::lanting_ws::{WsClient, WsConfig};
 use crate::types::{
     Attachment, ChannelFrame, ChannelGroup, ChannelInbound, ChannelMessageContent, ChannelOutbound,
     ChannelPlace,
@@ -65,22 +65,22 @@ use crate::types::{
 
 #[derive(Debug, Parser)]
 #[command(
-    name = "havn-channel-discord",
-    about = "havn channel adapter for Discord",
+    name = "lanting-channel-discord",
+    about = "lanting channel adapter for Discord",
     version
 )]
 struct Cli {
     /// The daemon's TOML config file (see README).
     #[arg(
         long,
-        env = "HAVN_DC_CONFIG",
-        default_value = "/etc/havn-channel-discord/config.toml"
+        env = "LANTING_DC_CONFIG",
+        default_value = "/etc/lanting-channel-discord/config.toml"
     )]
     config: PathBuf,
     /// Where the daemon keeps the last reply it delivered, to resume from
     /// after a restart. Defaults to `<account_id>.state.json` in systemd's
     /// `StateDirectory`, else next to the config file.
-    #[arg(long, env = "HAVN_DC_STATE")]
+    #[arg(long, env = "LANTING_DC_STATE")]
     state: Option<PathBuf>,
 }
 
@@ -92,7 +92,7 @@ const PREFIX: &str = "discord:";
 /// only when it mentions the bot.
 static SEES_ALL: AtomicBool = AtomicBool::new(false);
 
-/// Whether the gateway takes server messages (havn issue #263): until it
+/// Whether the gateway takes server messages (lanting issue #263): until it
 /// says so they are not passed on, as an older one would take them for
 /// private ones.
 static GATEWAY_GROUPS: AtomicBool = AtomicBool::new(false);
@@ -105,10 +105,10 @@ async fn main() -> Result<()> {
         .with_context(|| format!("loading config from {}", cli.config.display()))?;
     info!(
         config = %cli.config.display(),
-        gateway = %cfg.havn_gateway,
+        gateway = %cfg.lanting_gateway,
         channel = %cfg.channel_id,
         account = %cfg.account_id,
-        "havn-channel-discord starting"
+        "lanting-channel-discord starting"
     );
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 
@@ -117,26 +117,26 @@ async fn main() -> Result<()> {
     let sees_all = SEES_ALL.load(Ordering::Relaxed);
 
     let gateway = Gateway::new(
-        &cfg.havn_gateway,
+        &cfg.lanting_gateway,
         &cfg.adapter_token,
         &cfg.channel_id,
         &cfg.account_id,
     )
-    .context("havn gateway client init")?;
+    .context("lanting gateway client init")?;
     let state = cli.state.clone().or_else(|| {
         let dir = std::env::var("STATE_DIRECTORY")
             .ok()
             .and_then(|dirs| dirs.split(':').next().map(PathBuf::from))
             .filter(|dir| !dir.as_os_str().is_empty())
             .or_else(|| cli.config.parent().map(std::path::Path::to_path_buf))?;
-        Some(havn_ws::Delivered::file_in(&dir, &cfg.account_id))
+        Some(lanting_ws::Delivered::file_in(&dir, &cfg.account_id))
     });
-    let delivered = Arc::new(havn_ws::Delivered::load(state, &cfg.account_id));
+    let delivered = Arc::new(lanting_ws::Delivered::load(state, &cfg.account_id));
     let WsClient {
         outbound_tx,
         inbound_rx,
     } = WsClient::spawn(WsConfig {
-        gateway_url: cfg.havn_gateway.clone(),
+        gateway_url: cfg.lanting_gateway.clone(),
         adapter_token: cfg.adapter_token.clone(),
         channel_id: cfg.channel_id.clone(),
         account_id: cfg.account_id.clone(),
@@ -171,12 +171,12 @@ async fn main() -> Result<()> {
         cache: Arc::clone(&cache),
         typing: typing.clone(),
         account_id: cfg.account_id.clone(),
-        to_havn: outbound_tx.clone(),
+        to_lanting: outbound_tx.clone(),
         seq: Arc::new(AtomicU64::new(0)),
         workers: Workers::default(),
     };
     let inbound_task = tokio::spawn(discord_inbound_loop(shard, ctx));
-    let outbound_task = tokio::spawn(havn_outbound_loop(
+    let outbound_task = tokio::spawn(lanting_outbound_loop(
         dc, gateway, inbound_rx, typing, delivered,
     ));
     // A loop that ends is an error, so systemd restarts the daemon.
@@ -186,7 +186,7 @@ async fn main() -> Result<()> {
             Ok(())
         }
         r = inbound_task => Err(anyhow::anyhow!("the Discord connection ended: {r:?}")),
-        r = outbound_task => Err(anyhow::anyhow!("the havn outbound loop ended: {r:?}")),
+        r = outbound_task => Err(anyhow::anyhow!("the lanting outbound loop ended: {r:?}")),
     };
     drop(outbound_tx);
     ended
@@ -232,7 +232,7 @@ async fn identify(http: &Arc<twilight_http::Client>) -> Result<Discord> {
 
 fn init_tracing() {
     let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("info,havn_channel_discord=debug"));
+        .unwrap_or_else(|_| EnvFilter::new("info,lanting_channel_discord=debug"));
     tracing_subscriber::fmt()
         .with_env_filter(filter)
         .with_target(true)
@@ -253,7 +253,7 @@ struct Ctx {
     cache: Arc<DefaultInMemoryCache>,
     typing: Typing,
     account_id: String,
-    to_havn: tokio::sync::mpsc::Sender<ChannelFrame>,
+    to_lanting: tokio::sync::mpsc::Sender<ChannelFrame>,
     seq: Arc<AtomicU64>,
     workers: Workers,
 }
@@ -327,7 +327,7 @@ impl Workers {
 /// Files fetched from Discord and given to the gateway at once, at most.
 static TRANSFERS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(4);
 
-/// Discord to havn: every event updates the cache; messages and
+/// Discord to lanting: every event updates the cache; messages and
 /// interactions go on. The shard reconnects and resumes on its own; it
 /// ends only when Discord closes it for good (a token refused, an intent
 /// not allowed).
@@ -942,8 +942,8 @@ async fn send_inbound(
         attachments,
         group,
     });
-    if ctx.to_havn.send(frame).await.is_err() {
-        warn!("havn WS closed; dropping a message");
+    if ctx.to_lanting.send(frame).await.is_err() {
+        warn!("lanting WS closed; dropping a message");
     }
 }
 
@@ -1089,7 +1089,7 @@ async fn on_interaction(ctx: &Ctx, interaction: &Interaction) {
             format!("{answer_text} {numbers}")
         }
     };
-    // A Stop button (havn issue #325) stops its reply's conversation,
+    // A Stop button (lanting issue #325) stops its reply's conversation,
     // wherever the reply went, while it is being written, and stays until
     // the reply ends; after, it only comes off.
     let sender = user_id(user.id);
@@ -1145,7 +1145,7 @@ async fn on_interaction(ctx: &Ctx, interaction: &Interaction) {
 
 /// The group of interaction `interaction` by `user` in channel `channel`
 /// of server `guild`, and where its answer goes. A Stop button of a reply
-/// to `stopped` (havn issue #325) names that conversation's thread,
+/// to `stopped` (lanting issue #325) names that conversation's thread,
 /// wherever it was pressed: the reply may have gone to the channel when
 /// its thread could not be opened.
 async fn interaction_group(
@@ -1199,7 +1199,7 @@ const MENU_PREFIX: &str = "choose:";
 /// Else this and its number, with the answer kept while the daemon runs.
 const MENU_KEPT_PREFIX: &str = "choose#";
 
-/// Questions whose answer does not fit in their menu (havn issue #204), by
+/// Questions whose answer does not fit in their menu (lanting issue #204), by
 /// number: what a choice sends back.
 static MENUS: std::sync::LazyLock<Mutex<Bounded<String>>> =
     std::sync::LazyLock::new(|| Mutex::new(Bounded::default()));
@@ -1321,7 +1321,7 @@ async fn reply_channel(
         Target::Person(user) => dc.dm(user).await,
         Target::Channel(c) => {
             // The answer to a message in a thread of the channel (a refusal,
-            // havn issue #288) goes to that thread.
+            // lanting issue #288) goes to that thread.
             if let Some((written, _)) = in_reply_to
                 && written != c
                 && let Ok(found) = dc.http.channel(written).await
@@ -1385,18 +1385,18 @@ async fn reply_channel(
     }
 }
 
-/// havn to Discord: each reply and reply being written goes to the worker
+/// lanting to Discord: each reply and reply being written goes to the worker
 /// of its conversation ([`Chats`]), which delivers them in order, and the
 /// menu is set from the gateway's commands.
-async fn havn_outbound_loop(
+async fn lanting_outbound_loop(
     dc: Discord,
     gateway: Gateway,
     mut inbound_rx: tokio::sync::mpsc::Receiver<ChannelFrame>,
     typing: Typing,
-    delivered: Arc<havn_ws::Delivered>,
+    delivered: Arc<lanting_ws::Delivered>,
 ) -> Result<()> {
     let mut menu: Option<Vec<types::ChannelCommand>> = None;
-    // Each conversation's replies go through its own worker, in order (havn
+    // Each conversation's replies go through its own worker, in order (lanting
     // issue #325): a wait in one holds up no other, nor this loop.
     let chats = Chats::new(dc.clone(), gateway, typing, delivered);
     while let Some(frame) = inbound_rx.recv().await {
@@ -1424,7 +1424,7 @@ async fn havn_outbound_loop(
             }
         }
     }
-    info!("havn outbound channel closed; discord outbound loop exiting");
+    info!("lanting outbound channel closed; discord outbound loop exiting");
     Ok(())
 }
 
@@ -1512,7 +1512,7 @@ async fn deliver(dc: &Discord, gateway: &Gateway, o: &ChannelOutbound) -> Result
         .await
 }
 
-/// How often a reply being written is edited, at most (havn issue #325):
+/// How often a reply being written is edited, at most (lanting issue #325):
 /// Discord lets a bot edit about five times in five seconds in a channel.
 const LIVE_EVERY: Duration = Duration::from_millis(1500);
 /// Replies being written that are kept at most; past that, the oldest is
@@ -1537,7 +1537,7 @@ const STOP_PREFIX: &str = "stop#";
 /// A person's presses of a Stop button within this send `/stop` once.
 const PRESS_AGAIN_AFTER: Duration = Duration::from_secs(5);
 
-/// The Stop button of a reply being written (havn issue #325): the
+/// The Stop button of a reply being written (lanting issue #325): the
 /// conversation it stops, and when each person last pressed it.
 struct Stop {
     to: String,
@@ -1648,7 +1648,7 @@ fn changes(shown: &[Shown], parts: &[String], buttons: bool) -> Vec<Change> {
     changes
 }
 
-/// The messages a reply being written is shown in (havn issue #325).
+/// The messages a reply being written is shown in (lanting issue #325).
 #[derive(Debug)]
 struct Written {
     /// The gateway's id of the reply.
@@ -1846,7 +1846,7 @@ impl Written {
 /// whether the text is only the gateway's line saying it is being written.
 type Showing = (String, Vec<Vec<types::Button>>, bool);
 
-/// A reply being written in a conversation (havn issue #325).
+/// A reply being written in a conversation (lanting issue #325).
 struct Live {
     written: Written,
     /// The latest text of its model call not shown yet.
@@ -2122,7 +2122,7 @@ struct Pending {
     full: bool,
 }
 
-/// Replies a conversation's inbox holds at most, by number and by bytes (havn
+/// Replies a conversation's inbox holds at most, by number and by bytes (lanting
 /// issue #325). Past them, as when the platform keeps a slowed conversation
 /// behind what an agent sends it, the newest are left out (and marked
 /// handled), so one conversation cannot take the memory of a daemon that serves
@@ -2130,7 +2130,7 @@ struct Pending {
 const CHAT_OUTBOUNDS: usize = 256;
 const CHAT_OUTBOUND_BYTES: usize = 8 * 1024 * 1024;
 
-/// A conversation's frames on their way to its worker (havn issue #325). The router
+/// A conversation's frames on their way to its worker (lanting issue #325). The router
 /// only adds to it, and never waits: replies wait in it up to
 /// [`CHAT_OUTBOUNDS`] and [`CHAT_OUTBOUND_BYTES`], and frames of replies
 /// being written take the place of their earlier ones.
@@ -2247,7 +2247,7 @@ fn inboxes(all: &Inboxes) -> std::sync::MutexGuard<'_, HashMap<String, Arc<Inbox
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// Deliver what comes for conversation `to`, in the order it comes (havn
+/// Deliver what comes for conversation `to`, in the order it comes (lanting
 /// issue #325): replies, the replies being written and their ends, files,
 /// buttons and notices. It alone opens the conversation's thread. A rate
 /// limit holds up this conversation only, and a failure in one, a panic
@@ -2261,7 +2261,7 @@ async fn chat_worker(
     inbox: Arc<Inbox>,
     all: Inboxes,
     typing: Typing,
-    delivered: Arc<havn_ws::Delivered>,
+    delivered: Arc<lanting_ws::Delivered>,
 ) {
     use futures_util::FutureExt as _;
     let mut replies = Replies::new(typing.clone());
@@ -2351,7 +2351,7 @@ struct Chats {
     dc: Discord,
     gateway: Gateway,
     typing: Typing,
-    delivered: Arc<havn_ws::Delivered>,
+    delivered: Arc<lanting_ws::Delivered>,
     inboxes: Inboxes,
 }
 
@@ -2360,7 +2360,7 @@ impl Chats {
         dc: Discord,
         gateway: Gateway,
         typing: Typing,
-        delivered: Arc<havn_ws::Delivered>,
+        delivered: Arc<lanting_ws::Delivered>,
     ) -> Self {
         Self {
             dc,
@@ -3024,13 +3024,13 @@ mod tests {
         .expect("client");
         let gateway = Gateway::new("ws://127.0.0.1:9", "t", "discord", "dc").expect("gateway");
         let typing = Typing::new(|_| Box::pin(async {}));
-        let d = std::env::temp_dir().join(format!("havn-dc-workers-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("lanting-dc-workers-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).expect("dir");
-        let path = havn_ws::Delivered::file_in(&d, "dc");
+        let path = lanting_ws::Delivered::file_in(&d, "dc");
         // Before a restart, 7 was delivered while 6 waited in another one.
         std::fs::write(&path, r#"{"account_id":"dc","seq":5,"done":[7]}"#).expect("file");
-        let delivered = Arc::new(havn_ws::Delivered::load(Some(path), "dc"));
+        let delivered = Arc::new(lanting_ws::Delivered::load(Some(path), "dc"));
         let chats = Chats::new(dc, gateway, typing, delivered);
         let reply = |seq: u64| ChannelOutbound {
             seq,

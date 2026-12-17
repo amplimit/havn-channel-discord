@@ -1,7 +1,7 @@
 //! Operator-supplied configuration, loaded from a TOML file at startup. It
-//! mirrors the operator's `[[channels.discord.accounts]]` entry in havn's
+//! mirrors the operator's `[[channels.discord.accounts]]` entry in lanting's
 //! config: the same `account_id` on both sides, and the same
-//! `adapter_token`, which havn keeps encrypted and this file keeps plain,
+//! `adapter_token`, which lanting keeps encrypted and this file keeps plain,
 //! so it is to be readable only by the daemon's user.
 
 use std::path::Path;
@@ -12,24 +12,24 @@ use serde::Deserialize;
 #[derive(Clone, Deserialize)]
 pub struct Config {
     /// The Discord bot's token, from the Developer Portal. Held only in
-    /// this daemon: havn never sees it.
+    /// this daemon: lanting never sees it.
     pub bot_token: String,
 
-    /// The havn gateway's WebSocket URL, such as `ws://127.0.0.1:8080` or
-    /// `wss://havn.example.com`; the daemon adds
+    /// The lanting gateway's WebSocket URL, such as `ws://127.0.0.1:8080` or
+    /// `wss://lanting.example.com`; the daemon adds
     /// `/api/v1/channel?channel=<channel_id>&account=<account_id>`.
-    pub havn_gateway: String,
+    pub lanting_gateway: String,
 
-    /// The random string the operator stored in havn for this account,
+    /// The random string the operator stored in lanting for this account,
     /// compared in constant time when the WebSocket opens.
     pub adapter_token: String,
 
-    /// The channel's key in havn's `[channels]`: `discord` unless the
+    /// The channel's key in lanting's `[channels]`: `discord` unless the
     /// operator named it otherwise.
     #[serde(default = "default_channel_id")]
     pub channel_id: String,
 
-    /// The account's `id` in havn's `[[channels.<channel_id>.accounts]]`.
+    /// The account's `id` in lanting's `[[channels.<channel_id>.accounts]]`.
     pub account_id: String,
 }
 
@@ -37,7 +37,7 @@ pub struct Config {
 impl std::fmt::Debug for Config {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Config")
-            .field("havn_gateway", &self.havn_gateway)
+            .field("lanting_gateway", &self.lanting_gateway)
             .field("channel_id", &self.channel_id)
             .field("account_id", &self.account_id)
             .finish_non_exhaustive()
@@ -68,8 +68,8 @@ impl Config {
         if self.bot_token.is_empty() {
             anyhow::bail!("bot_token must not be empty");
         }
-        if self.havn_gateway.is_empty() {
-            anyhow::bail!("havn_gateway must not be empty");
+        if self.lanting_gateway.is_empty() {
+            anyhow::bail!("lanting_gateway must not be empty");
         }
         if self.adapter_token.is_empty() {
             anyhow::bail!("adapter_token must not be empty");
@@ -80,7 +80,7 @@ impl Config {
         if self.account_id.is_empty() {
             anyhow::bail!("account_id must not be empty");
         }
-        // havn's channel_id codec refuses its `|` separator in any part of a
+        // lanting's channel_id codec refuses its `|` separator in any part of a
         // channel id: refused here, at start, rather than at the first message.
         for (label, value) in [
             ("channel_id", &self.channel_id),
@@ -106,7 +106,7 @@ mod tests {
     fn write_temp(contents: &str) -> std::path::PathBuf {
         let mut p = std::env::temp_dir();
         p.push(format!(
-            "havn-channel-discord-test-{}.toml",
+            "lanting-channel-discord-test-{}.toml",
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
@@ -122,7 +122,7 @@ mod tests {
         let p = write_temp(
             r#"
             bot_token = "Bot MTIz.abc.def"
-            havn_gateway = "ws://127.0.0.1:8100"
+            lanting_gateway = "ws://127.0.0.1:8100"
             adapter_token = "tok"
             account_id = "acme-discord"
             "#,
@@ -143,13 +143,13 @@ mod tests {
         for body in [
             r#"
             bot_token = "x"
-            havn_gateway = "ws://h"
+            lanting_gateway = "ws://h"
             adapter_token = "x"
             account_id = "alice|bot"
             "#,
             r#"
             bot_token = "  "
-            havn_gateway = "ws://h"
+            lanting_gateway = "ws://h"
             adapter_token = "x"
             account_id = "alice"
             "#,

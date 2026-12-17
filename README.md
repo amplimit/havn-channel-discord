@@ -1,6 +1,8 @@
-# havn-channel-discord
+# lanting-channel-discord
 
-A daemon that connects a Discord bot to a [Havn](https://github.com/amplimit/havn) gateway: people message the bot in Discord, privately or in a server's channels, and the Havn agent bound to it answers there.
+Lanting was called Havn up to its release 0.3.8, and this repository was `havn-channel-discord`. This release works with Lanting 0.4.0 and later; the versions this README names before 0.4.0 are Havn's.
+
+A daemon that connects a Discord bot to a [Lanting](https://github.com/amplimit/lanting) gateway: people message the bot in Discord, privately or in a server's channels, and the Lanting agent bound to it answers there.
 
 It runs as its own process, apart from the gateway, and talks to it over the gateway's channel protocol (a WebSocket at `/api/v1/channel`). It holds the bot token and an adapter token; it cannot read the gateway's credentials or reach the agents. Stopping it stops the bot and nothing else.
 
@@ -8,7 +10,7 @@ It runs as its own process, apart from the gateway, and talks to it over the gat
 
 - **Private messages** with the bot, both ways.
 - **Server channels.** A message that mentions the bot (or a role that is the bot's), or replies to one of its messages, opens a **thread** from it, named from its first line. The thread is a conversation of its own: every message in it is to the bot, with no mention needed, and the reply goes there. The thread is opened when the first reply goes, so a channel that is not let in keeps no empty thread. In a thread someone else opened, a mention or a reply is needed, and that thread is a conversation of its own too.
-- **Letting a server in.** The gateway answers only channels it has let in: the owner is told of a channel turned away, with **Allow the whole server** and **Allow this channel** (see [Group chats](https://github.com/amplimit/havn#group-chats) in the Havn README).
+- **Letting a server in.** The gateway answers only channels it has let in: the owner is told of a channel turned away, with **Allow the whole server** and **Allow this channel** (see [Group chats](https://github.com/amplimit/lanting#group-chats) in the Lanting README).
 - **Slash commands.** The gateway's commands (`/new`, `/stop`, `/model`, ...) are the bot's slash commands, and one that takes something after its name has an optional `text` for it. A command shows in the chat as it was asked, and goes to the gateway as if typed.
 - **Buttons** the gateway puts under a message (such as **Approve** and **Deny**) are shown under it. A press goes to the gateway as the button's command from the person who pressed it, and the buttons come off, so it is pressed once.
 - **Questions of several answers** (the agent's `ask_choice`) are a menu that takes several choices; a choice goes back as the person's answer and the menu comes off. A menu carries its answer, so it outlives a restart; one whose answer does not fit Discord's 100 characters is remembered while the daemon runs (the last 1024).
@@ -20,11 +22,11 @@ It runs as its own process, apart from the gateway, and talks to it over the gat
 - **A typing indicator** in private chats, from a message until its reply (in a server a message may get no reply, so none shows there).
 - **Replies missed while disconnected.** When the daemon reconnects to the gateway, it gets the replies sent meanwhile that the gateway kept (the last 5 minutes), in order, before any new one. It keeps the last reply it delivered in `<account_id>.state.json` in the unit's `StateDirectory` (or next to the config file, or at `--state`), so a restart resumes too. Each conversation's replies are delivered in order, by a worker of its own (which alone opens its thread), so one Discord rate-limits holds up no other; a restart resumes from the earliest reply not delivered yet, and does not deliver again those after it that were.
 
-Who may use the bot, what the commands do and how chats work is decided by the gateway: see [Channel Adapters](https://github.com/amplimit/havn#channel-adapters), [Chat commands](https://github.com/amplimit/havn#chat-commands) and [Invite codes](https://github.com/amplimit/havn#invite-codes) in the Havn README.
+Who may use the bot, what the commands do and how chats work is decided by the gateway: see [Channel Adapters](https://github.com/amplimit/lanting#channel-adapters), [Chat commands](https://github.com/amplimit/lanting#chat-commands) and [Invite codes](https://github.com/amplimit/lanting#invite-codes) in the Lanting README.
 
 ## Requirements
 
-- A Havn gateway, 0.2.11 or later, and 0.2.15 or later for replies shown as they are written, with their **Stop** button (`havn --version`).
+- A Lanting gateway, 0.2.11 or later, and 0.2.15 or later for replies shown as they are written, with their **Stop** button (`lanting --version`).
 - A Discord application with a bot (below).
 - Linux on x86_64 or aarch64 for the release binaries; elsewhere, Rust 1.94 or later to build the daemon.
 
@@ -49,7 +51,7 @@ dm_policy         = "allowlist"   # or "open": anyone who finds the bot
 group_policy      = "allowlist"   # servers: "off" (the default), "allowlist" or "open"
 
 [[bindings]]
-agent_id   = "<id of the agent that answers, from `havn agent list`>"
+agent_id   = "<id of the agent that answers, from `lanting agent list`>"
 channel    = "discord"
 account_id = "acme-discord"
 ```
@@ -60,35 +62,35 @@ A person is `discord:` and their user id (with Developer Mode on in Discord's se
 
 ```bash
 ADAPTER_TOKEN="$(openssl rand -base64 32 | tr -d '\n')"
-havn credential add channel:discord "$ADAPTER_TOKEN" --name acme-discord
+lanting credential add channel:discord "$ADAPTER_TOKEN" --name acme-discord
 ```
 
 ### 4. Install the daemon
 
 ```bash
 VERSION=0.2.17
-asset="havn-channel-discord-$(uname -m)-unknown-linux-musl.tar.gz"
-base="https://github.com/amplimit/havn-channel-discord/releases/download/v$VERSION"
+asset="lanting-channel-discord-$(uname -m)-unknown-linux-musl.tar.gz"
+base="https://github.com/amplimit/lanting-channel-discord/releases/download/v$VERSION"
 curl -fL -O "$base/$asset" -O "$base/$asset.sha256"
 sha256sum -c "$asset.sha256"
 tar -xzf "$asset"
-sudo install -m 755 havn-channel-discord /usr/local/bin/
+sudo install -m 755 lanting-channel-discord /usr/local/bin/
 ```
 
-Or build it from source: `cargo build --release --locked`, then install `target/release/havn-channel-discord`.
+Or build it from source: `cargo build --release --locked`, then install `target/release/lanting-channel-discord`.
 
 ### 5. Configure the daemon
 
 ```bash
-sudo useradd --system --no-create-home --shell /usr/sbin/nologin havn-dc
-sudo install -d -m 755 /etc/havn-channel-discord
-sudo install -m 600 -o havn-dc -g havn-dc config.example.toml /etc/havn-channel-discord/config.toml
-sudoedit /etc/havn-channel-discord/config.toml
+sudo useradd --system --no-create-home --shell /usr/sbin/nologin lanting-dc
+sudo install -d -m 755 /etc/lanting-channel-discord
+sudo install -m 600 -o lanting-dc -g lanting-dc config.example.toml /etc/lanting-channel-discord/config.toml
+sudoedit /etc/lanting-channel-discord/config.toml
 ```
 
 ```toml
 bot_token     = "MTIz..."                   # from the Developer Portal
-havn_gateway  = "ws://127.0.0.1:8080"       # the gateway's `listen` address; wss:// behind TLS
+lanting_gateway  = "ws://127.0.0.1:8080"       # the gateway's `listen` address; wss:// behind TLS
 adapter_token = "<the ADAPTER_TOKEN above>"
 channel_id    = "discord"                   # as in [[channels.discord.accounts]]
 account_id    = "acme-discord"              # the account's id
@@ -97,18 +99,18 @@ account_id    = "acme-discord"              # the account's id
 ### 6. Run it under systemd
 
 ```ini
-# /etc/systemd/system/havn-channel-discord.service
+# /etc/systemd/system/lanting-channel-discord.service
 [Unit]
-Description=havn channel adapter for Discord
-After=network.target havn.service
-Wants=havn.service
+Description=lanting channel adapter for Discord
+After=network.target lanting.service
+Wants=lanting.service
 
 [Service]
-ExecStart=/usr/local/bin/havn-channel-discord --config /etc/havn-channel-discord/config.toml
+ExecStart=/usr/local/bin/lanting-channel-discord --config /etc/lanting-channel-discord/config.toml
 Restart=always
 RestartSec=5
-User=havn-dc
-StateDirectory=havn-channel-discord
+User=lanting-dc
+StateDirectory=lanting-channel-discord
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
@@ -120,13 +122,13 @@ WantedBy=multi-user.target
 
 ```bash
 sudo systemctl daemon-reload
-sudo systemctl enable --now havn-channel-discord
-sudo journalctl -u havn-channel-discord -f
+sudo systemctl enable --now lanting-channel-discord
+sudo journalctl -u lanting-channel-discord -f
 ```
 
 ### 7. Let people in, and connect your own account
 
-With `dm_policy = "allowlist"`, only people in `allow_from` and those admitted with an invite code may write to the bot privately (`havn invite create --channel discord --account acme-discord`; they send the bot `/start <code>`). To be answered as yourself, the agent's owner, connect your Discord account: on the agent's settings page, **chat apps** > **connect**, then send the bot `/start <code>` privately.
+With `dm_policy = "allowlist"`, only people in `allow_from` and those admitted with an invite code may write to the bot privately (`lanting invite create --channel discord --account acme-discord`; they send the bot `/start <code>`). To be answered as yourself, the agent's owner, connect your Discord account: on the agent's settings page, **chat apps** > **connect**, then send the bot `/start <code>` privately.
 
 A server is let in by its `group_policy`: with `allowlist`, the first mention in a channel tells you, in your connected chat, with **Allow the whole server** and **Allow this channel**; the agent's settings page and `allow_groups` let them in too. Letting a server in lets in all of it, channels made later included, for everyone in it; Discord's channel permissions decide where the bot can read and write.
 
@@ -135,9 +137,9 @@ A server is let in by its `group_policy`: with `allowlist`, the first mention in
 The log shows the bot and the connection to the gateway:
 
 ```
-INFO havn_channel_discord: discord bot identified bot=acme sees_all=true
-INFO havn_channel_discord::havn_ws: havn WS connected
-INFO havn_channel_discord: discord slash commands set commands=16
+INFO lanting_channel_discord: discord bot identified bot=acme sees_all=true
+INFO lanting_channel_discord::lanting_ws: lanting WS connected
+INFO lanting_channel_discord: discord slash commands set commands=16
 ```
 
 Then message the bot privately; the bound agent answers, and typing `/` shows its commands (Discord may take a minute to show new ones).
