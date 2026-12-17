@@ -1,6 +1,6 @@
 # lanting-channel-discord
 
-Lanting was called Havn up to its release 0.3.8, and this repository was `havn-channel-discord`. This release works with Lanting 0.4.0 and later; the versions this README names before 0.4.0 are Havn's.
+Lanting was called Havn up to its release 0.3.8, and this repository was `havn-channel-discord`. This release works with Lanting 0.4.0 and later; the gateway versions this README names before 0.4.0 are Havn's.
 
 A daemon that connects a Discord bot to a [Lanting](https://github.com/amplimit/lanting) gateway: people message the bot in Discord, privately or in a server's channels, and the Lanting agent bound to it answers there.
 
@@ -26,7 +26,7 @@ Who may use the bot, what the commands do and how chats work is decided by the g
 
 ## Requirements
 
-- A Lanting gateway, 0.2.11 or later, and 0.2.15 or later for replies shown as they are written, with their **Stop** button (`lanting --version`).
+- A Lanting gateway, 0.4.0 or later (`lanting --version`).
 - A Discord application with a bot (below).
 - Linux on x86_64 or aarch64 for the release binaries; elsewhere, Rust 1.94 or later to build the daemon.
 
@@ -68,7 +68,7 @@ lanting credential add channel:discord "$ADAPTER_TOKEN" --name acme-discord
 ### 4. Install the daemon
 
 ```bash
-VERSION=0.2.17
+VERSION=0.3.0
 asset="lanting-channel-discord-$(uname -m)-unknown-linux-musl.tar.gz"
 base="https://github.com/amplimit/lanting-channel-discord/releases/download/v$VERSION"
 curl -fL -O "$base/$asset" -O "$base/$asset.sha256"
@@ -101,7 +101,7 @@ account_id    = "acme-discord"              # the account's id
 ```ini
 # /etc/systemd/system/lanting-channel-discord.service
 [Unit]
-Description=lanting channel adapter for Discord
+Description=Lanting channel adapter for Discord
 After=network.target lanting.service
 Wants=lanting.service
 
