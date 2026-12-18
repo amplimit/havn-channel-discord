@@ -1,16 +1,16 @@
 [package]
-name = "havn-channel-discord"
-version = "0.2.17"
+name = "lanting-channel-discord"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.94"
 license = "Apache-2.0"
-description = "havn channel adapter for Discord: bridges Discord's gateway and REST API to the havn gateway's channel WebSocket."
-repository = "https://github.com/amplimit/havn-channel-discord"
-homepage = "https://github.com/amplimit/havn-channel-discord"
+description = "Lanting channel adapter for Discord: bridges Discord's gateway and REST API to the Lanting gateway's channel WebSocket."
+repository = "https://github.com/amplimit/lanting-channel-discord"
+homepage = "https://github.com/amplimit/lanting-channel-discord"
 authors = ["Amplimit <oss@amplimit.com>"]
 
 [[bin]]
-name = "havn-channel-discord"
+name = "lanting-channel-discord"
 path = "src/main.rs"
 
 [dependencies]

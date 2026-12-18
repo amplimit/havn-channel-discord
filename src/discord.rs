@@ -423,7 +423,7 @@ fn slash_command(c: &ChannelCommand) -> Option<Command> {
     if description.is_empty() {
         description = name.to_string();
     }
-    // A command that takes nothing has no field for it (havn issue #294);
+    // A command that takes nothing has no field for it (lanting issue #294);
     // one that takes something says what.
     let options = match c.args.as_deref().map(str::trim) {
         Some("") => Vec::new(),

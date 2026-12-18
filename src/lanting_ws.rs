@@ -1,4 +1,4 @@
-//! WebSocket client to a havn gateway's `/api/v1/channel` endpoint
+//! WebSocket client to a lanting gateway's `/api/v1/channel` endpoint
 //! (spec §3). Owns one bidirectional WS, exposes a tx/rx pair to the
 //! daemon's main loop, and reconnects with backoff on disconnect.
 //!
@@ -12,7 +12,7 @@
 //!   that came after it, before any new one
 //! - heartbeat via `ChannelFrame::Ping` / `Pong`
 //! - `writing=true` in the upgrade: replies come as they are written
-//!   (`ChannelFrame::Writing`, havn issue #325) from a gateway that does so
+//!   (`ChannelFrame::Writing`, lanting issue #325) from a gateway that does so
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -70,7 +70,7 @@ impl std::fmt::Debug for WsConfig {
 /// worker of their chat, so a later one may be delivered before an earlier
 /// one of a slower chat: the file keeps the last seq up to which every
 /// reply was delivered, and those after it that were, which a restart
-/// does not deliver again (havn issue #325).
+/// does not deliver again (lanting issue #325).
 #[derive(Debug)]
 pub struct Delivered {
     path: Option<PathBuf>,
@@ -299,26 +299,26 @@ async fn connection_loop(
                     channel = %cfg.channel_id,
                     account = %cfg.account_id,
                     since = ?cfg.delivered.since(),
-                    "havn WS connected"
+                    "lanting WS connected"
                 );
                 backoff = RECONNECT_BACKOFF_MIN;
 
                 let outcome = run_session(ws, &mut outbound_rx, &inbound_tx, &cfg.delivered).await;
                 match outcome {
                     SessionEnd::OutboundClosed => {
-                        info!("havn WS: outbound channel closed; daemon shutting down");
+                        info!("lanting WS: outbound channel closed; daemon shutting down");
                         return;
                     }
                     SessionEnd::WsClosed => {
-                        warn!("havn WS: connection lost; will reconnect");
+                        warn!("lanting WS: connection lost; will reconnect");
                     }
                     SessionEnd::WsError(e) => {
-                        warn!(error = %e, "havn WS: error on connection; will reconnect");
+                        warn!(error = %e, "lanting WS: error on connection; will reconnect");
                     }
                 }
             }
             Err(e) => {
-                warn!(error = %e, backoff_s = backoff.as_secs(), "havn WS: connect failed; backing off");
+                warn!(error = %e, backoff_s = backoff.as_secs(), "lanting WS: connect failed; backing off");
             }
         }
         tokio::time::sleep(backoff).await;
@@ -329,10 +329,10 @@ async fn connection_loop(
 async fn connect(cfg: &WsConfig) -> Result<WebSocketStream<MaybeTlsStream<TcpStream>>> {
     // Build the WS URL with query params per spec §3.1.
     let mut url = url::Url::parse(&cfg.gateway_url)
-        .with_context(|| format!("parse havn_gateway URL {:?}", cfg.gateway_url))?;
+        .with_context(|| format!("parse lanting_gateway URL {:?}", cfg.gateway_url))?;
     // Replace any existing path; spec mandates `/api/v1/channel`.
     url.set_path("/api/v1/channel");
-    // Replies are shown as they are written (havn issue #325): a gateway
+    // Replies are shown as they are written (lanting issue #325): a gateway
     // that knows it sends them so, an older one ignores it.
     url.query_pairs_mut()
         .clear()
@@ -389,7 +389,7 @@ async fn run_session(
                 let s = match serde_json::to_string(&frame) {
                     Ok(s) => s,
                     Err(e) => {
-                        warn!(error = %e, "havn WS: serialize ChannelFrame failed; skipping");
+                        warn!(error = %e, "lanting WS: serialize ChannelFrame failed; skipping");
                         continue;
                     }
                 };
@@ -409,7 +409,7 @@ async fn run_session(
                         let parsed: ChannelFrame = match serde_json::from_str(&t) {
                             Ok(f) => f,
                             Err(e) => {
-                                warn!(error = %e, "havn WS: malformed frame; skipping");
+                                warn!(error = %e, "lanting WS: malformed frame; skipping");
                                 continue;
                             }
                         };
@@ -439,7 +439,7 @@ mod tests {
     use super::*;
 
     fn dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("havn-dc-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("lanting-dc-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
